@@ -31,5 +31,16 @@
   ;;   :url "https://myserver/tiles/%z/%x/%y.png?apikey=%k")
 )
 
+(use-package hyperbole
+  :straight (hyperbole :type git
+                       :host github
+                       :repo "emacs-straight/hyperbole"
+                       :files ("*" (:exclude ".git")))
+  :init
+  (add-to-list 'load-path
+               (straight--build-dir "hyperbole" "kotl"))
+  :config
+  (hyperbole-mode 1))
+
 (provide 'setup-tools)
 ;;; setup-tools.el ends here

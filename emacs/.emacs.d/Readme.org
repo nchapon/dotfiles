@@ -5491,7 +5491,20 @@ Tools module automatically tangled in =./lisp/setup-tools.el=
 )
 
 #+end_src
+** Hyperbole
 
+#+begin_src emacs-lisp
+(use-package hyperbole
+  :straight (hyperbole :type git
+                       :host github
+                       :repo "emacs-straight/hyperbole"
+                       :files ("*" (:exclude ".git")))
+  :init
+  (add-to-list 'load-path
+               (straight--build-dir "hyperbole" "kotl"))
+  :config
+  (hyperbole-mode 1))
+#+end_src
 
 * Provided modules
 
