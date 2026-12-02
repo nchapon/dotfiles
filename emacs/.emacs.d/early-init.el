@@ -37,6 +37,10 @@
 (defvar straight-build-dir)
 (setq straight-build-dir (format "build-%s" emacs-version))
 
+
+(when (eq system-type 'windows-nt)
+  (setq straight-use-symlinks nil))
+
 ;; Compute use pacakge stats
 (setq use-package-compute-statistics t)
 
