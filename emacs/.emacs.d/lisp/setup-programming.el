@@ -83,14 +83,19 @@
 
 (use-package lsp-treemacs
   :defer t
-  :commands lsp-treemacs-errors-list
+  :commands (lsp-treemacs-errors-list lsp-treemacs-symbols)
   :bind (:map lsp-mode-map
               ("C-c ?" . lsp-treemacs-references)
               ("C-c :" . lsp-treemacs-call-hierarchy))
+  :custom
+  ;; Fixed width for the *LSP Symbols List* side window
+  (lsp-treemacs-symbols-position-params
+   '((side . right)
+     (slot . 1)
+     (window-width . 35)
+     (preserve-size . (t . nil))))
   :config
-
-  (setq lsp-treemacs-sync-mode 1))
-
+  (lsp-treemacs-sync-mode 1))
 
 ;; Integration with consult
 (use-package consult-lsp

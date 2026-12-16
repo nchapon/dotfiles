@@ -1053,9 +1053,14 @@ capture was not aborted."
   :bind
   ("C-c n n" . 'denote)
   ("C-c n f" . 'denote-open-or-create)
+  ("C-c n d" . 'denote-dired)
+  ("C-c n r" . 'denote-rename-file)
   ("C-c n k" . 'denote-rename-file-keywords )    ;; update file name automatically
   ("C-c n u" . 'denote-rename-file-using-front-matter)
-  ("C-c n l" . 'denote-link-find-backlink)
+  ("C-c n g" . 'denote-grep)
+  ("C-c n l" . 'denote-link)
+  ("C-c n b" . 'denote-backlinks)
+
 
   (:map dired-mode-map
         ("C-c C-d C-i" . 'denote-link-dired-marked-notes)
@@ -1093,6 +1098,35 @@ capture was not aborted."
 
   ;; (add-hook 'dired-mode-hook #'denote-dired-mode-in-directories)
   ;; (add-hook 'dired-mode-hook #'denote-dired-mode)
+
+  ;; Remove diacritics
+  (require 'ucs-normalize)
+
+  (defun nc/strip-accents (str)
+    "Remove diacritics from STR (é -> e, ç -> c, œ -> oe...)."
+    (let* ((str (replace-regexp-in-string "œ" "oe" str))
+           (str (replace-regexp-in-string "Œ" "OE" str))
+           (str (replace-regexp-in-string "æ" "ae" str))
+           (str (replace-regexp-in-string "Æ" "AE" str))
+           (decomposed (ucs-normalize-NFD-string str)))
+      (apply #'string
+             (seq-remove (lambda (c)
+                           (eq (get-char-code-property c 'general-category) 'Mn))
+                         decomposed))))
+
+  (defun nc/denote-sluggify-title (str)
+    (denote-sluggify-title (nc/strip-accents str)))
+
+  (defun nc/denote-sluggify-keyword (str)
+    (denote-sluggify-keyword (nc/strip-accents str)))
+
+  (defun nc/denote-sluggify-signature (str)
+    (denote-sluggify-signature (nc/strip-accents str)))
+
+  (setq denote-file-name-slug-functions
+        '((title . nc/denote-sluggify-title)
+          (keyword . nc/denote-sluggify-keyword)
+          (signature . nc/denote-sluggify-signature)))
   )
 
 ;; (use-package consult-notes

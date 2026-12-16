@@ -370,6 +370,7 @@ Set all coding systems to utf-8
   (setq locale-coding-system 'utf-8-unix)
   (setq x-select-request-type '(UTF8_STRING COMPOUND_TEXT TEXT STRING))
 #+end_src
+
 ** French Calendar & Holydays
 French Calendar & Holidays
 #+begin_src emacs-lisp
@@ -3720,53 +3721,87 @@ I try to do a lot of things with =org-roam= :
 
 #+begin_src elisp
 
-  (use-package denote
-    :when (getenv "PIM_HOME")
-    :defer t
-    :bind
-    ("C-c n n" . 'denote)
-    ("C-c n f" . 'denote-open-or-create)
-    ("C-c n k" . 'denote-rename-file-keywords )    ;; update file name automatically
-    ("C-c n u" . 'denote-rename-file-using-front-matter)
-    ("C-c n l" . 'denote-link-find-backlink)
+(use-package denote
+  :when (getenv "PIM_HOME")
+  :defer t
+  :bind
+  ("C-c n n" . 'denote)
+  ("C-c n f" . 'denote-open-or-create)
+  ("C-c n d" . 'denote-dired)
+  ("C-c n r" . 'denote-rename-file)
+  ("C-c n k" . 'denote-rename-file-keywords )    ;; update file name automatically
+  ("C-c n u" . 'denote-rename-file-using-front-matter)
+  ("C-c n g" . 'denote-grep)
+  ("C-c n l" . 'denote-link)
+  ("C-c n b" . 'denote-backlinks)
 
-    (:map dired-mode-map
-          ("C-c C-d C-i" . 'denote-link-dired-marked-notes)
-          ("C-c C-d C-r" . 'denote-dired-rename-files)
-          ("C-c C-d C-k" . 'denote-dired-rename-marked-files-with-keywords)
-          ("C-c C-d C-R" . 'denote-dired-rename-marked-files-using-front-matter))
 
-    :init
-    (setq denote-directory (expand-file-name "main" (getenv "PIM_HOME")))
-    :config
+  (:map dired-mode-map
+        ("C-c C-d C-i" . 'denote-link-dired-marked-notes)
+        ("C-c C-d C-r" . 'denote-dired-rename-files)
+        ("C-c C-d C-k" . 'denote-dired-rename-marked-files-with-keywords)
+        ("C-c C-d C-R" . 'denote-dired-rename-marked-files-using-front-matter))
 
-    (setq denote-prompts '(subdirectory title keyword))
-    (setq denote-infer-keywords t)
-    (setq denote-sort-keywords t)
+  :init
+  (setq denote-directory (expand-file-name "main" (getenv "PIM_HOME")))
+  :config
 
-    ;; Makes the denote links different from usual link.
-    (set-face-attribute 'denote-faces-link
-                        nil :foreground "magenta" :inherit 'link)
+  (setq denote-prompts '(subdirectory title keyword))
+  (setq denote-infer-keywords t)
+  (setq denote-sort-keywords t)
 
-    ;; Remove the date and the identifier. They are duplicated with the file name.
-    ;; I want to remove filetags too but denote-keyword-* need that.
-    ;;(setq denote-org-front-matter "#+title: %1$s\n#+filetags: %3$s\n")
-    (setq denote-dired-directories
-          (list denote-directory
-                (thread-last denote-directory (expand-file-name "data"))
-                ))
+  ;; Makes the denote links different from usual link.
+  (set-face-attribute 'denote-faces-link
+                      nil :foreground "magenta" :inherit 'link)
 
-    (defun nc--denote-dired-mode-hook()
-      (denote-dired-mode-in-directories)
-      (if denote-dired-mode
-          (dired-hide-details-mode +1)
-        (diredfl-mode +1)))
+  ;; Remove the date and the identifier. They are duplicated with the file name.
+  ;; I want to remove filetags too but denote-keyword-* need that.
+  ;;(setq denote-org-front-matter "#+title: %1$s\n#+filetags: %3$s\n")
+  (setq denote-dired-directories
+        (list denote-directory
+              (thread-last denote-directory (expand-file-name "data"))
+              ))
 
-    (add-hook 'dired-mode-hook #'nc--denote-dired-mode-hook)
+  (defun nc--denote-dired-mode-hook()
+    (denote-dired-mode-in-directories)
+    (if denote-dired-mode
+        (dired-hide-details-mode +1)
+      (diredfl-mode +1)))
 
-    ;; (add-hook 'dired-mode-hook #'denote-dired-mode-in-directories)
-    ;; (add-hook 'dired-mode-hook #'denote-dired-mode)
-    )
+  (add-hook 'dired-mode-hook #'nc--denote-dired-mode-hook)
+
+  ;; (add-hook 'dired-mode-hook #'denote-dired-mode-in-directories)
+  ;; (add-hook 'dired-mode-hook #'denote-dired-mode)
+
+  ;; Remove diacritics
+  (require 'ucs-normalize)
+
+  (defun nc/strip-accents (str)
+    "Remove diacritics from STR (é -> e, ç -> c, œ -> oe...)."
+    (let* ((str (replace-regexp-in-string "œ" "oe" str))
+           (str (replace-regexp-in-string "Œ" "OE" str))
+           (str (replace-regexp-in-string "æ" "ae" str))
+           (str (replace-regexp-in-string "Æ" "AE" str))
+           (decomposed (ucs-normalize-NFD-string str)))
+      (apply #'string
+             (seq-remove (lambda (c)
+                           (eq (get-char-code-property c 'general-category) 'Mn))
+                         decomposed))))
+
+  (defun nc/denote-sluggify-title (str)
+    (denote-sluggify-title (nc/strip-accents str)))
+
+  (defun nc/denote-sluggify-keyword (str)
+    (denote-sluggify-keyword (nc/strip-accents str)))
+
+  (defun nc/denote-sluggify-signature (str)
+    (denote-sluggify-signature (nc/strip-accents str)))
+
+  (setq denote-file-name-slug-functions
+        '((title . nc/denote-sluggify-title)
+          (keyword . nc/denote-sluggify-keyword)
+          (signature . nc/denote-sluggify-signature)))
+  )
 #+end_src
 ** Consult Notes
 
@@ -3876,86 +3911,91 @@ Better defaults
 :END:
 
 #+begin_src emacs-lisp
-  (use-package lsp-mode
-    :commands lsp
-    :bind
-    (:map lsp-mode-map
-          ( ;;("C-\M-b" . lsp-find-implementation)
-           ("M-RET" . lsp-execute-code-action)))
-    :bind-keymap ("C-c l m" . lsp-command-map)
-    :hook (lsp-mode . lsp-enable-which-key-integration)
-    :config
-    (setq ; recommended
-     gc-cons-threshold (* 100 1024 1024)
-     read-process-output-max (* 1024 1024))
+(use-package lsp-mode
+  :commands lsp
+  :bind
+  (:map lsp-mode-map
+        ( ;;("C-\M-b" . lsp-find-implementation)
+         ("M-RET" . lsp-execute-code-action)))
+  :bind-keymap ("C-c l m" . lsp-command-map)
+  :hook (lsp-mode . lsp-enable-which-key-integration)
+  :config
+  (setq ; recommended
+   gc-cons-threshold (* 100 1024 1024)
+   read-process-output-max (* 1024 1024))
 
-    (setq ; optional
-     ;; lsp-clojure-custom-server-command '("/Users/nchapon/_PIM/tmp/2del/clojure-lsp")
+  (setq ; optional
+   ;; lsp-clojure-custom-server-command '("/Users/nchapon/_PIM/tmp/2del/clojure-lsp")
 
-                                          ; Features
-     lsp-lens-enable t
-                                          ;lsp-semantic-tokens-enable t
+                                        ; Features
+   lsp-lens-enable t
+                                        ;lsp-semantic-tokens-enable t
 
-     lsp-headerline-breadcrumb-enable nil ;; disable breadcrumb
+   lsp-headerline-breadcrumb-enable nil ;; disable breadcrumb
 
-     lsp-completion-provider :none
+   lsp-completion-provider :none
 
-     ;; Conflicts with other Clojure emacs packages
-     cljr-add-ns-to-blank-clj-files nil ; disable clj-refactor adding ns to blank files
-     cider-eldoc-display-for-symbol-at-point nil ; disable cider eldoc integration
-                                          ; lsp-eldoc-enable-hover nil ; disable lsp-mode showing eldoc during symbol at point
-                                          ; lsp-enable-indentation nil ; uncomment to use cider indentation instead of lsp
-                                          ; lsp-enable-completion-at-point nil ; uncomment to use cider completion instead of lsp
+   ;; Conflicts with other Clojure emacs packages
+   cljr-add-ns-to-blank-clj-files nil ; disable clj-refactor adding ns to blank files
+   cider-eldoc-display-for-symbol-at-point nil ; disable cider eldoc integration
+                                        ; lsp-eldoc-enable-hover nil ; disable lsp-mode showing eldoc during symbol at point
+                                        ; lsp-enable-indentation nil ; uncomment to use cider indentation instead of lsp
+                                        ; lsp-enable-completion-at-point nil ; uncomment to use cider completion instead of lsp
 
-     ;; Terraform
-     lsp-disabled-clients '(tfls)
+   ;; Terraform
+   lsp-disabled-clients '(tfls)
 
-     ))
+   ))
 
-  ;; optionally
-  (use-package lsp-ui
-    :defer t
-    :hook lsp-mode
-    :init
-    ;; (setq lsp-ui-doc-alignment 'frame
-    ;;       lsp-ui-doc-position  'bottom
-    ;;       lsp-ui-doc-use-childframe nil)
-    :config
+;; optionally
+(use-package lsp-ui
+  :defer t
+  :hook lsp-mode
+  :init
+  ;; (setq lsp-ui-doc-alignment 'frame
+  ;;       lsp-ui-doc-position  'bottom
+  ;;       lsp-ui-doc-use-childframe nil)
+  :config
 
-    (setq lsp-ui-imenu-window-fix-width 40)
-    ;; WORKAROUND Hide mode-line of the lsp-ui-imenu buffer
-    ;; @see https://github.com/emacs-lsp/lsp-ui/issues/243
-    (defadvice lsp-ui-imenu (after hide-lsp-ui-imenu-mode-line activate)
-      (setq mode-line-format nil))
-    :bind (:map lsp-ui-mode-map
-                (([remap xref-find-definitions] . lsp-ui-peek-find-definitions)
-                 ([remap xref-find-references] . lsp-ui-peek-find-references))))
+  (setq lsp-ui-imenu-window-fix-width 40)
+  ;; WORKAROUND Hide mode-line of the lsp-ui-imenu buffer
+  ;; @see https://github.com/emacs-lsp/lsp-ui/issues/243
+  (defadvice lsp-ui-imenu (after hide-lsp-ui-imenu-mode-line activate)
+    (setq mode-line-format nil))
+  :bind (:map lsp-ui-mode-map
+              (([remap xref-find-definitions] . lsp-ui-peek-find-definitions)
+               ([remap xref-find-references] . lsp-ui-peek-find-references))))
 
-  (use-package lsp-treemacs
-    :defer t
-    :commands lsp-treemacs-errors-list
-    :bind (:map lsp-mode-map
-                ("C-c ?" . lsp-treemacs-references)
-                ("C-c :" . lsp-treemacs-call-hierarchy))
-    :config
+(use-package lsp-treemacs
+  :defer t
+  :commands (lsp-treemacs-errors-list lsp-treemacs-symbols)
+  :bind (:map lsp-mode-map
+              ("C-c ?" . lsp-treemacs-references)
+              ("C-c :" . lsp-treemacs-call-hierarchy))
+  :custom
+  ;; Fixed width for the *LSP Symbols List* side window
+  (lsp-treemacs-symbols-position-params
+   '((side . right)
+     (slot . 1)
+     (window-width . 35)
+     (preserve-size . (t . nil))))
+  :config
+  (lsp-treemacs-sync-mode 1))
 
-    (setq lsp-treemacs-sync-mode 1))
+;; Integration with consult
+(use-package consult-lsp
+  :defer t)
 
+(with-eval-after-load 'lsp-mode
+  ;; Remap `lsp-treemacs-errors-list' (bound to C-c l g e).
+  (define-key lsp-mode-map
+              [remap lsp-treemacs-errors-list]
+              #'consult-lsp-diagnostics)
 
-  ;; Integration with consult
-  (use-package consult-lsp
-    :defer t)
-
-  (with-eval-after-load 'lsp-mode
-    ;; Remap `lsp-treemacs-errors-list' (bound to C-c l g e).
-    (define-key lsp-mode-map
-                [remap lsp-treemacs-errors-list]
-                #'consult-lsp-diagnostics)
-
-    ;; Remap `xref-find-apropos' (bound to C-c l g a).
-    (define-key lsp-mode-map
-                [remap xref-find-apropos]
-                #'consult-lsp-symbols))
+  ;; Remap `xref-find-apropos' (bound to C-c l g a).
+  (define-key lsp-mode-map
+              [remap xref-find-apropos]
+              #'consult-lsp-symbols))
 
 
 #+end_src
